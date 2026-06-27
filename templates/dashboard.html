@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Code Review Agent</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: #0a0e17;
+    color: #e2e8f0;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 2.5rem 2rem; }
+
+  /* ── Fade-in on scroll ─────────────────────────────── */
+  .fade-in {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+  /* ── Section dividers ──────────────────────────────── */
+  section { margin-bottom: 4rem; }
+  .section-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: #475569;
+    margin-bottom: 1.5rem;
+    text-align: center;
+  }
+
+  /* ══════════════════════════════════════════════════════
+     SECTION 1 — HERO
+     ══════════════════════════════════════════════════════ */
+  .hero { text-align: center; padding: 2rem 0 1rem; }
+
+  .hero h1 {
+    font-size: 2.8rem;
+    font-weight: 800;
+    line-height: 1.15;
+    background: linear-gradient(135deg, #60a5fa, #a78bfa, #f472b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.75rem;
+  }
+
+  .hero p { color: #64748b; font-size: 1.05rem; max-width: 500px; margin: 0 auto; }
+
+  .tech-badges {
+    display: flex; justify-content: center; gap: 0.6rem;
+    margin-top: 1.25rem; flex-wrap: wrap;
+  }
+  .badge {
+    background: rgba(99,102,241,0.1);
+    border: 1px solid rgba(99,102,241,0.25);
+    color: #818cf8;
+    padding: 0.2rem 0.7rem;
+    border-radius: 9999px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  /* ══════════════════════════════════════════════════════
+     SECTION 2 — ANIMATED GIT FLOW
+     ══════════════════════════════════════════════════════ */
+  .git-flow-box {
+    background: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 1rem;
+    padding: 2.5rem 2rem 2rem;
+    position: relative;
+  }
+
+  .git-svg { width: 100%; height: 260px; }
+
+  /* SVG animation classes */
+  .branch-line {
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+  }
+  .branch-line.animate { animation: drawLine 2s ease forwards; }
+
+  .commit-dot { opacity: 0; }
+  .commit-dot.animate { animation: popIn 0.4s ease forwards; }
+
+  .commit-label { opacity: 0; fill: #64748b; font-size: 11px; font-family: 'JetBrains Mono', monospace; }
+  .commit-label.animate { animation: fadeUp 0.4s ease forwards; }
+
+  .pr-box { opacity: 0; }
+  .pr-box.animate { animation: popIn 0.5s ease forwards; }
+
+  .pr-glow { opacity: 0; }
+  .pr-glow.animate { animation: glowPulse 2s ease-in-out infinite; }
+
+  .agent-group { opacity: 0; }
+  .agent-group.animate { animation: popIn 0.5s ease forwards; }
+
+  .review-icon { opacity: 0; }
+  .review-icon.animate { animation: popIn 0.3s ease forwards; }
+
+  @keyframes drawLine {
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes popIn {
+    0% { opacity: 0; transform: scale(0.3); }
+    70% { transform: scale(1.15); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes glowPulse {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.7; }
+  }
+
+  /* Legend */
+  .git-legend {
+    display: flex; justify-content: center; gap: 2rem; margin-top: 1rem;
+    font-size: 0.75rem; color: #64748b;
+  }
+  .git-legend span { display: flex; align-items: center; gap: 0.4rem; }
+  .legend-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* ══════════════════════════════════════════════════════
+     SECTION 3 — HOW IT WORKS (4 steps)
+     ══════════════════════════════════════════════════════ */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+  }
+
+  .step {
+    text-align: center;
+    padding: 1.5rem 1rem;
+    background: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 0.75rem;
+    position: relative;
+    transition: border-color 0.3s, box-shadow 0.3s;
+  }
+  .step:hover {
+    border-color: #334155;
+    box-shadow: 0 0 20px rgba(99,102,241,0.08);
+  }
+
+  .step-number {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #6366f1;
+    color: #fff;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    font-size: 0.7rem;
+    font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .step-icon { font-size: 2.2rem; margin-bottom: 0.6rem; }
+
+  .step h3 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #e2e8f0;
+    margin-bottom: 0.3rem;
+  }
+
+  .step p {
+    font-size: 0.72rem;
+    color: #64748b;
+    line-height: 1.4;
+  }
+
+  /* Connector arrows between steps */
+  .step::after {
+    content: '\2192';
+    position: absolute;
+    right: -14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 1.2rem;
+    color: #334155;
+  }
+  .step:last-child::after { content: ''; }
+
+  /* ══════════════════════════════════════════════════════
+     SECTION 4 — EXAMPLE SCORECARD
+     ══════════════════════════════════════════════════════ */
+  .example-box {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    background: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 1rem;
+    padding: 2rem;
+  }
+
+  .diff-panel h3 {
+    font-size: 0.8rem;
+    color: #64748b;
+    margin-bottom: 0.75rem;
+    font-weight: 600;
+  }
+
+  .diff-block {
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 0.5rem;
+    padding: 1rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    line-height: 1.7;
+    overflow-x: auto;
+  }
+
+  .diff-block .filename { color: #8b949e; margin-bottom: 0.5rem; display: block; }
+  .diff-add { color: #3fb950; }
+  .diff-del { color: #f85149; }
+  .diff-ctx { color: #6e7681; }
+
+  .scorecard { display: flex; flex-direction: column; gap: 0.75rem; }
+
+  .scorecard h3 {
+    font-size: 0.8rem;
+    color: #64748b;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+  }
+
+  .score-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    background: #0d1117;
+    border-radius: 0.5rem;
+    border: 1px solid #21262d;
+  }
+
+  .score-icon { font-size: 1.3rem; flex-shrink: 0; }
+  .score-label { font-size: 0.8rem; font-weight: 600; color: #e2e8f0; flex: 1; }
+  .score-badge {
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .score-badge.pass { background: rgba(34,197,94,0.15); color: #4ade80; }
+  .score-badge.warn { background: rgba(250,204,21,0.15); color: #facc15; }
+  .score-badge.fail { background: rgba(239,68,68,0.15); color: #f87171; }
+
+  .verdict-box {
+    margin-top: 0.5rem;
+    padding: 1rem;
+    border-radius: 0.75rem;
+    text-align: center;
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.03em;
+  }
+  .verdict-box.changes {
+    background: rgba(250,204,21,0.1);
+    border: 1px solid rgba(250,204,21,0.25);
+    color: #facc15;
+  }
+
+  /* ══════════════════════════════════════════════════════
+     SECTION 5 — TRY IT (Live Review)
+     ══════════════════════════════════════════════════════ */
+  .try-section {
+    background: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 1rem;
+    padding: 2rem;
+  }
+
+  .input-bar {
+    display: flex; gap: 0.75rem;
+    max-width: 650px; margin: 0 auto 1.5rem;
+  }
+
+  .input-bar input {
+    flex: 1;
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 0.75rem;
+    padding: 0.8rem 1rem;
+    color: #e2e8f0;
+    font-size: 0.85rem;
+    font-family: 'JetBrains Mono', monospace;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-bar input:focus { border-color: #6366f1; }
+  .input-bar input::placeholder { color: #4b5563; }
+
+  .input-bar button {
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    border: none; border-radius: 0.75rem;
+    padding: 0.8rem 1.8rem;
+    color: #fff; font-size: 0.9rem; font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .input-bar button:hover { opacity: 0.9; }
+  .input-bar button:active { transform: scale(0.98); }
+  .input-bar button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* Mini pipeline */
+  .mini-pipeline {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0.4rem; margin-bottom: 1.5rem;
+  }
+
+  .mini-node {
+    width: 44px; height: 44px;
+    border-radius: 0.6rem;
+    border: 2px solid #2d3748;
+    background: #1a2332;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem;
+    transition: all 0.4s ease;
+    position: relative;
+  }
+  .mini-node .mini-tip {
+    position: absolute; bottom: -18px;
+    font-size: 0.55rem; color: #475569;
+    white-space: nowrap; font-weight: 500;
+  }
+
+  .mini-arrow { color: #2d3748; font-size: 0.9rem; transition: color 0.4s; }
+
+  .mini-node.active {
+    border-color: #6366f1;
+    box-shadow: 0 0 14px rgba(99,102,241,0.35);
+    animation: pulse 1.8s ease-in-out infinite;
+  }
+  .mini-node.done {
+    border-color: #22c55e;
+    box-shadow: 0 0 10px rgba(34,197,94,0.2);
+    animation: none;
+  }
+  .mini-node.error { border-color: #ef4444; animation: none; }
+  .mini-arrow.done { color: #22c55e; }
+  .mini-arrow.active { color: #6366f1; }
+
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 14px rgba(99,102,241,0.35); }
+    50% { box-shadow: 0 0 28px rgba(99,102,241,0.55); }
+  }
+
+  .status-text {
+    text-align: center; font-size: 0.75rem;
+    font-family: 'JetBrains Mono', monospace;
+    color: #475569; margin-bottom: 1.5rem;
+    min-height: 1.2em;
+  }
+  .status-text.running { color: #818cf8; }
+  .status-text.done { color: #4ade80; }
+  .status-text.error { color: #f87171; }
+
+  /* Live scorecard */
+  .live-scorecard {
+    display: none;
+    max-width: 500px;
+    margin: 0 auto;
+  }
+  .live-scorecard.visible { display: block; }
+
+  .live-score-row {
+    display: flex; align-items: center; gap: 0.75rem;
+    padding: 0.6rem 1rem; margin-bottom: 0.5rem;
+    background: #0d1117; border-radius: 0.5rem;
+    border: 1px solid #21262d;
+    opacity: 0; transform: translateX(-10px);
+    transition: opacity 0.4s, transform 0.4s;
+  }
+  .live-score-row.visible { opacity: 1; transform: translateX(0); }
+
+  .live-score-row .score-icon { font-size: 1.1rem; }
+  .live-score-row .score-label { font-size: 0.8rem; font-weight: 600; flex: 1; }
+  .live-score-row .score-badge { font-size: 0.65rem; }
+
+  .live-verdict {
+    margin-top: 1rem; padding: 0.8rem; border-radius: 0.75rem;
+    text-align: center; font-weight: 700; font-size: 0.95rem;
+    opacity: 0; transform: scale(0.9);
+    transition: opacity 0.5s, transform 0.5s;
+  }
+  .live-verdict.visible { opacity: 1; transform: scale(1); }
+  .live-verdict.approve { background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.25); color: #4ade80; }
+  .live-verdict.changes { background: rgba(250,204,21,0.1); border: 1px solid rgba(250,204,21,0.25); color: #facc15; }
+
+  /* Collapsible detail */
+  .detail-toggle {
+    display: none;
+    text-align: center;
+    margin-top: 1.25rem;
+  }
+  .detail-toggle.visible { display: block; }
+
+  .detail-toggle button {
+    background: transparent;
+    border: 1px solid #334155;
+    color: #64748b;
+    padding: 0.4rem 1.2rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-family: 'Inter', sans-serif;
+    transition: color 0.2s, border-color 0.2s;
+  }
+  .detail-toggle button:hover { color: #94a3b8; border-color: #475569; }
+
+  .detail-content {
+    display: none;
+    margin-top: 1rem;
+    background: #0d1117;
+    border: 1px solid #21262d;
+    border-radius: 0.75rem;
+    padding: 1.25rem;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    font-family: 'JetBrains Mono', monospace;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+  .detail-content.visible { display: block; }
+  .detail-content::-webkit-scrollbar { width: 4px; }
+  .detail-content::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+
+  /* ── Responsive ────────────────────────────────────── */
+  @media (max-width: 800px) {
+    .steps { grid-template-columns: repeat(2, 1fr); }
+    .step::after { display: none; }
+    .example-box { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 2rem; }
+  }
+  @media (max-width: 500px) {
+    .steps { grid-template-columns: 1fr; }
+    .container { padding: 1.5rem 1rem; }
+    .mini-pipeline { gap: 0.2rem; }
+    .mini-node { width: 36px; height: 36px; font-size: 0.9rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ══ HERO ═══════════════════════════════════════════ -->
+  <section class="hero">
+    <h1>AI Code Review Agent</h1>
+    <p>Paste a PR link. Get instant feedback on bugs, style, and security.</p>
+    <div class="tech-badges">
+      <span class="badge">LangGraph</span>
+      <span class="badge">Gemini 2.5 Pro</span>
+      <span class="badge">PyGithub</span>
+      <span class="badge">Flask + SSE</span>
+    </div>
+  </section>
+
+  <!-- ══ GIT FLOW DIAGRAM ══════════════════════════════ -->
+  <section class="fade-in">
+    <div class="section-label">The Git Flow</div>
+    <div class="git-flow-box">
+      <svg class="git-svg" viewBox="0 0 900 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+
+        <!-- Main branch line -->
+        <line x1="60" y1="60" x2="840" y2="60" stroke="#22c55e" stroke-width="3" stroke-linecap="round"
+              class="branch-line" id="main-line" />
+
+        <!-- Main branch commits -->
+        <circle cx="60"  cy="60" r="8" fill="#22c55e" class="commit-dot" id="mc1" />
+        <circle cx="250" cy="60" r="8" fill="#22c55e" class="commit-dot" id="mc2" />
+        <circle cx="700" cy="60" r="8" fill="#22c55e" class="commit-dot" id="mc3" />
+        <circle cx="840" cy="60" r="8" fill="#22c55e" class="commit-dot" id="mc4" />
+
+        <!-- Main labels -->
+        <text x="60" y="38" fill="#4ade80" font-size="13" font-weight="700" font-family="JetBrains Mono" text-anchor="middle" class="commit-label" id="ml1">main</text>
+
+        <!-- Branch-off line (main to feature) -->
+        <path d="M 250 60 Q 280 60 310 130" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"
+              class="branch-line" id="branch-off" />
+
+        <!-- Feature branch line -->
+        <line x1="310" y1="130" x2="650" y2="130" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"
+              class="branch-line" id="feature-line" />
+
+        <!-- Merge line (feature back to main) -->
+        <path d="M 650 130 Q 680 130 700 60" stroke="#60a5fa" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 6"
+              class="branch-line" id="merge-line" />
+
+        <!-- Feature commits -->
+        <circle cx="360" cy="130" r="7" fill="#60a5fa" class="commit-dot" id="fc1" />
+        <circle cx="440" cy="130" r="7" fill="#60a5fa" class="commit-dot" id="fc2" />
+        <circle cx="520" cy="130" r="7" fill="#60a5fa" class="commit-dot" id="fc3" />
+
+        <!-- Feature label -->
+        <text x="310" y="118" fill="#93c5fd" font-size="12" font-weight="600" font-family="JetBrains Mono" class="commit-label" id="fl1">feature/fix-auth</text>
+
+        <!-- Commit labels -->
+        <text x="360" y="155" class="commit-label" id="cl1" text-anchor="middle">commit</text>
+        <text x="440" y="155" class="commit-label" id="cl2" text-anchor="middle">commit</text>
+        <text x="520" y="155" class="commit-label" id="cl3" text-anchor="middle">commit</text>
+
+        <!-- PR connector -->
+        <line x1="520" y1="140" x2="520" y2="180" stroke="#a78bfa" stroke-width="2" stroke-dasharray="4 3" class="branch-line" id="pr-connector" />
+
+        <!-- PR glow -->
+        <rect x="460" y="185" rx="12" ry="12" width="120" height="50" fill="#7c3aed" fill-opacity="0.15" class="pr-glow" id="pr-glow" />
+
+        <!-- PR box -->
+        <g class="pr-box" id="pr-box">
+          <rect x="465" y="190" rx="10" ry="10" width="110" height="40" fill="#1e1b4b" stroke="#7c3aed" stroke-width="2" />
+          <text x="520" y="215" fill="#c4b5fd" font-size="13" font-weight="700" font-family="Inter" text-anchor="middle">Pull Request</text>
+        </g>
+
+        <!-- Agent review area -->
+        <g class="agent-group" id="agent-group">
+          <text x="520" y="253" fill="#94a3b8" font-size="10" font-family="JetBrains Mono" text-anchor="middle">AI Agent reviews here</text>
+
+          <!-- 3 review lens icons -->
+          <g class="review-icon" id="ri1">
+            <circle cx="480" cy="248" r="9" fill="rgba(249,115,22,0.2)" stroke="#f97316" stroke-width="1.5" />
+            <text x="480" y="252" fill="#f97316" font-size="9" text-anchor="middle">B</text>
+          </g>
+          <g class="review-icon" id="ri2">
+            <circle cx="520" cy="248" r="9" fill="rgba(167,139,250,0.2)" stroke="#a78bfa" stroke-width="1.5" />
+            <text x="520" y="252" fill="#a78bfa" font-size="9" text-anchor="middle">S</text>
+          </g>
+          <g class="review-icon" id="ri3">
+            <circle cx="560" cy="248" r="9" fill="rgba(244,114,182,0.2)" stroke="#f472b6" stroke-width="1.5" />
+            <text x="560" y="252" fill="#f472b6" font-size="9" text-anchor="middle">L</text>
+          </g>
+        </g>
+
+        <!-- Merge label -->
+        <text x="710" y="45" fill="#4ade80" font-size="10" font-family="JetBrains Mono" text-anchor="middle" class="commit-label" id="merge-label">merge</text>
+
+      </svg>
+
+      <div class="git-legend">
+        <span><span class="legend-dot" style="background:#22c55e"></span> main branch</span>
+        <span><span class="legend-dot" style="background:#60a5fa"></span> feature branch</span>
+        <span><span class="legend-dot" style="background:#7c3aed"></span> pull request</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ HOW IT WORKS ══════════════════════════════════ -->
+  <section class="fade-in">
+    <div class="section-label">How It Works</div>
+    <div class="steps">
+      <div class="step">
+        <span class="step-number">1</span>
+        <div class="step-icon">&#128421;&#65039;</div>
+        <h3>Push Code</h3>
+        <p>Developer pushes to a feature branch</p>
+      </div>
+      <div class="step">
+        <span class="step-number">2</span>
+        <div class="step-icon">&#128256;</div>
+        <h3>Open PR</h3>
+        <p>Compare changes against main branch</p>
+      </div>
+      <div class="step">
+        <span class="step-number">3</span>
+        <div class="step-icon">&#129302;</div>
+        <h3>AI Reviews</h3>
+        <p>3 agents check bugs, style, security in parallel</p>
+      </div>
+      <div class="step">
+        <span class="step-number">4</span>
+        <div class="step-icon">&#9989;</div>
+        <h3>Get Verdict</h3>
+        <p>Approve or Request Changes instantly</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══ EXAMPLE SCORECARD ═════════════════════════════ -->
+  <section class="fade-in">
+    <div class="section-label">Example Review</div>
+    <div class="example-box">
+
+      <div class="diff-panel">
+        <h3>Sample Diff</h3>
+        <div class="diff-block">
+          <span class="filename">auth/login.py</span>
+<span class="diff-ctx"> def authenticate(username, password):</span>
+<span class="diff-del">-    query = f"SELECT * FROM users WHERE name='{username}'"</span>
+<span class="diff-add">+    query = "SELECT * FROM users WHERE name = %s"</span>
+<span class="diff-add">+    cursor.execute(query, (username,))</span>
+<span class="diff-ctx"> </span>
+<span class="diff-ctx"> def get_token(user):</span>
+<span class="diff-del">-    return jwt.encode({"user": user}, "hardcoded_secret")</span>
+<span class="diff-add">+    return jwt.encode({"user": user}, os.environ["JWT_SECRET"])</span>
+        </div>
+      </div>
+
+      <div class="scorecard">
+        <h3>Agent Scorecard</h3>
+        <div class="score-row">
+          <span class="score-icon">&#128027;</span>
+          <span class="score-label">Bugs</span>
+          <span class="score-badge pass">0 issues</span>
+        </div>
+        <div class="score-row">
+          <span class="score-icon">&#9997;&#65039;</span>
+          <span class="score-label">Style</span>
+          <span class="score-badge warn">2 suggestions</span>
+        </div>
+        <div class="score-row">
+          <span class="score-icon">&#128274;</span>
+          <span class="score-label">Security</span>
+          <span class="score-badge pass">Fixed</span>
+        </div>
+        <div class="verdict-box changes">&#9989; REQUEST CHANGES &mdash; 2 style suggestions</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ══ TRY IT ════════════════════════════════════════ -->
+  <section class="fade-in" id="try-section">
+    <div class="section-label">Try It Live</div>
+    <div class="try-section">
+
+      <div class="input-bar">
+        <input type="text" id="prUrl" placeholder="https://github.com/owner/repo/pull/123" />
+        <button id="reviewBtn" onclick="startReview()">Review PR</button>
+      </div>
+
+      <!-- Mini pipeline -->
+      <div class="mini-pipeline">
+        <div class="mini-node" id="mn-input">&#128279;</div>
+        <span class="mini-arrow" id="ma-1">&#8594;</span>
+        <div class="mini-node" id="mn-fetch"><span class="mini-tip">Fetch</span>&#128230;</div>
+        <span class="mini-arrow" id="ma-2">&#8594;</span>
+        <div class="mini-node" id="mn-bugs"><span class="mini-tip">Bugs</span>&#128027;</div>
+        <div class="mini-node" id="mn-style"><span class="mini-tip">Style</span>&#9997;&#65039;</div>
+        <div class="mini-node" id="mn-security"><span class="mini-tip">Security</span>&#128274;</div>
+        <span class="mini-arrow" id="ma-3">&#8594;</span>
+        <div class="mini-node" id="mn-summarize"><span class="mini-tip">Summary</span>&#128203;</div>
+        <span class="mini-arrow" id="ma-4">&#8594;</span>
+        <div class="mini-node" id="mn-output">&#9989;</div>
+      </div>
+
+      <div class="status-text" id="statusBar"></div>
+
+      <!-- Live scorecard results -->
+      <div class="live-scorecard" id="liveScorecard">
+        <div class="live-score-row" id="ls-bugs">
+          <span class="score-icon">&#128027;</span>
+          <span class="score-label">Bugs</span>
+          <span class="score-badge" id="ls-bugs-badge"></span>
+        </div>
+        <div class="live-score-row" id="ls-style">
+          <span class="score-icon">&#9997;&#65039;</span>
+          <span class="score-label">Style</span>
+          <span class="score-badge" id="ls-style-badge"></span>
+        </div>
+        <div class="live-score-row" id="ls-security">
+          <span class="score-icon">&#128274;</span>
+          <span class="score-label">Security</span>
+          <span class="score-badge" id="ls-security-badge"></span>
+        </div>
+        <div class="live-verdict" id="liveVerdict"></div>
+      </div>
+
+      <div class="detail-toggle" id="detailToggle">
+        <button onclick="toggleDetail()">View Full Report</button>
+      </div>
+      <div class="detail-content" id="detailContent"></div>
+
+    </div>
+  </section>
+
+</div>
+
+<script>
+// ── Git Flow Animation ────────────────────────────────
+function animateGitFlow() {
+  const seq = [
+    { ids: ['main-line'], delay: 0 },
+    { ids: ['mc1'], delay: 400 },
+    { ids: ['ml1'], delay: 600 },
+    { ids: ['mc2'], delay: 800 },
+    { ids: ['branch-off'], delay: 1200 },
+    { ids: ['feature-line'], delay: 1500 },
+    { ids: ['fl1'], delay: 1700 },
+    { ids: ['fc1', 'cl1'], delay: 2000 },
+    { ids: ['fc2', 'cl2'], delay: 2400 },
+    { ids: ['fc3', 'cl3'], delay: 2800 },
+    { ids: ['pr-connector'], delay: 3200 },
+    { ids: ['pr-glow'], delay: 3400 },
+    { ids: ['pr-box'], delay: 3500 },
+    { ids: ['agent-group'], delay: 3900 },
+    { ids: ['ri1'], delay: 4200 },
+    { ids: ['ri2'], delay: 4400 },
+    { ids: ['ri3'], delay: 4600 },
+    { ids: ['merge-line'], delay: 5000 },
+    { ids: ['mc3', 'merge-label'], delay: 5400 },
+    { ids: ['mc4'], delay: 5800 },
+  ];
+
+  seq.forEach(({ ids, delay }) => {
+    setTimeout(() => {
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('animate');
+      });
+    }, delay);
+  });
+}
+
+// ── Scroll fade-in ────────────────────────────────────
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.15 });
+
+document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+// Start git flow animation on page load
+window.addEventListener('load', () => setTimeout(animateGitFlow, 500));
+
+// ── Review text → scorecard parsing ───────────────────
+function parseScore(text) {
+  if (!text) return { count: 0, label: 'Analyzed', cls: 'pass' };
+  const t = text.toLowerCase();
+
+  if (t.includes('no bugs') || t.includes('no issues') || t.includes('no correctness') ||
+      t.includes('no style') || t.includes('no vulnerabilit') || t.includes('code looks correct') ||
+      t.includes('no security')) {
+    return { count: 0, label: 'No issues', cls: 'pass' };
+  }
+
+  const critical = (t.match(/\*\*severity\*\*.*?critical/gi) || []).length +
+                   (t.match(/critical/gi) || []).length;
+  const major = (t.match(/major/gi) || []).length;
+  const issues = (t.match(/### |#### |bug \d|issue \d|finding \d|\d+\.\s+\*\*/gi) || []).length;
+  const count = Math.max(issues, 1);
+
+  if (critical > 0) return { count, label: count + ' critical', cls: 'fail' };
+  if (major > 1) return { count, label: count + ' issues', cls: 'warn' };
+  if (count > 0) return { count, label: count + ' suggestion' + (count > 1 ? 's' : ''), cls: 'warn' };
+  return { count: 0, label: 'Clean', cls: 'pass' };
+}
+
+function determineVerdict(bugs, style, security) {
+  if (bugs.cls === 'fail' || security.cls === 'fail') return { text: 'REQUEST CHANGES', cls: 'changes' };
+  if (bugs.cls === 'warn' || security.cls === 'warn') return { text: 'REQUEST CHANGES', cls: 'changes' };
+  if (style.cls === 'warn') return { text: 'REQUEST CHANGES', cls: 'changes' };
+  return { text: 'APPROVE', cls: 'approve' };
+}
+
+// ── Mini pipeline helpers ─────────────────────────────
+function mnMark(id, state) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('active','done','error');
+  el.classList.add(state);
+}
+function maMark(id, state) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('active','done');
+  el.classList.add(state);
+}
+
+function resetLiveUI() {
+  ['mn-input','mn-fetch','mn-bugs','mn-style','mn-security','mn-summarize','mn-output']
+    .forEach(id => { const e = document.getElementById(id); if(e) e.classList.remove('active','done','error'); });
+  ['ma-1','ma-2','ma-3','ma-4']
+    .forEach(id => { const e = document.getElementById(id); if(e) e.classList.remove('active','done'); });
+
+  document.getElementById('liveScorecard').classList.remove('visible');
+  ['ls-bugs','ls-style','ls-security'].forEach(id => document.getElementById(id).classList.remove('visible'));
+  document.getElementById('liveVerdict').classList.remove('visible','approve','changes');
+  document.getElementById('liveVerdict').textContent = '';
+  document.getElementById('detailToggle').classList.remove('visible');
+  document.getElementById('detailContent').classList.remove('visible');
+  document.getElementById('detailContent').textContent = '';
+  document.getElementById('statusBar').textContent = '';
+  document.getElementById('statusBar').className = 'status-text';
+}
+
+// ── SSE Review ────────────────────────────────────────
+let reviewData = { bugs: '', style: '', security: '', report: '' };
+
+function startReview() {
+  const url = document.getElementById('prUrl').value.trim();
+  if (!url) return;
+
+  resetLiveUI();
+  reviewData = { bugs: '', style: '', security: '', report: '' };
+
+  const btn = document.getElementById('reviewBtn');
+  btn.disabled = true;
+  btn.textContent = 'Reviewing...';
+
+  mnMark('mn-input', 'done');
+  maMark('ma-1', 'active');
+  mnMark('mn-fetch', 'active');
+  setStatus('Fetching PR from GitHub...', 'running');
+
+  fetch('/review', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pr_url: url }),
+  }).then(response => {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    function read() {
+      reader.read().then(({ done, value }) => {
+        if (done) { btn.disabled = false; btn.textContent = 'Review PR'; return; }
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          try { handleEvent(JSON.parse(line.slice(6))); } catch(e) {}
+        }
+        read();
+      });
+    }
+    read();
+  }).catch(err => {
+    setStatus('Connection error: ' + err.message, 'error');
+    btn.disabled = false; btn.textContent = 'Review PR';
+  });
+}
+
+function handleEvent(event) {
+  const { node, status, data } = event;
+
+  if (node === '__end__') {
+    mnMark('mn-output', 'done');
+    setStatus('Review complete!', 'done');
+    document.getElementById('reviewBtn').disabled = false;
+    document.getElementById('reviewBtn').textContent = 'Review PR';
+    return;
+  }
+
+  if (node === '__error__' || status === 'error') {
+    setStatus('Error: ' + (data.error || 'Something went wrong'), 'error');
+    document.getElementById('reviewBtn').disabled = false;
+    document.getElementById('reviewBtn').textContent = 'Review PR';
+    return;
+  }
+
+  if (node === 'fetch_pr_data') {
+    mnMark('mn-fetch', 'done'); maMark('ma-1', 'done'); maMark('ma-2', 'done');
+    mnMark('mn-bugs', 'active'); mnMark('mn-style', 'active'); mnMark('mn-security', 'active');
+    setStatus('3 AI agents reviewing in parallel...', 'running');
+  }
+
+  if (node === 'review_bugs') {
+    reviewData.bugs = data.review || '';
+    mnMark('mn-bugs', 'done');
+    showScoreRow('ls-bugs', 'ls-bugs-badge', reviewData.bugs);
+    checkAllReviewsDone();
+  }
+
+  if (node === 'review_style') {
+    reviewData.style = data.review || '';
+    mnMark('mn-style', 'done');
+    showScoreRow('ls-style', 'ls-style-badge', reviewData.style);
+    checkAllReviewsDone();
+  }
+
+  if (node === 'review_security') {
+    reviewData.security = data.review || '';
+    mnMark('mn-security', 'done');
+    showScoreRow('ls-security', 'ls-security-badge', reviewData.security);
+    checkAllReviewsDone();
+  }
+
+  if (node === 'summarize') {
+    reviewData.report = data.report || '';
+    mnMark('mn-summarize', 'done'); maMark('ma-4', 'done');
+
+    const bugs = parseScore(reviewData.bugs);
+    const style = parseScore(reviewData.style);
+    const security = parseScore(reviewData.security);
+    const verdict = determineVerdict(bugs, style, security);
+
+    const vEl = document.getElementById('liveVerdict');
+    vEl.textContent = (verdict.cls === 'approve' ? '✅ ' : '⚠️ ') + verdict.text;
+    vEl.classList.add('visible', verdict.cls);
+
+    document.getElementById('detailContent').textContent = reviewData.report;
+    document.getElementById('detailToggle').classList.add('visible');
+
+    setStatus('Done!', 'done');
+  }
+}
+
+function showScoreRow(rowId, badgeId, text) {
+  document.getElementById('liveScorecard').classList.add('visible');
+  const score = parseScore(text);
+  const badge = document.getElementById(badgeId);
+  badge.textContent = score.label;
+  badge.className = 'score-badge ' + score.cls;
+  setTimeout(() => document.getElementById(rowId).classList.add('visible'), 50);
+}
+
+function checkAllReviewsDone() {
+  const allDone = ['mn-bugs','mn-style','mn-security'].every(
+    id => document.getElementById(id).classList.contains('done')
+  );
+  if (allDone) {
+    maMark('ma-3', 'done');
+    mnMark('mn-summarize', 'active');
+    setStatus('Generating final verdict...', 'running');
+  }
+}
+
+function setStatus(text, state) {
+  const bar = document.getElementById('statusBar');
+  bar.textContent = text;
+  bar.className = 'status-text ' + (state || '');
+}
+
+function toggleDetail() {
+  document.getElementById('detailContent').classList.toggle('visible');
+}
+
+document.getElementById('prUrl').addEventListener('keydown', e => {
+  if (e.key === 'Enter') startReview();
+});
+</script>
+</body>
+</html>
